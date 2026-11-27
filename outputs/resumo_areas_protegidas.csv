@@ -1,0 +1,8 @@
+nome,categoria,area_km2,focos_dentro,focos_zona_10km,densidade_dentro_por_1000km2,densidade_zona_por_1000km2,efeito_protecao
+Floresta Nacional do Cumaru,UC Uso Sustentável,5610.01,237,111,42.25,30.18,-0.4
+Reserva Biológica Rio Claro,UC Proteção Integral,1814.84,17,26,9.37,10.98,0.15
+Terra Indígena Kaxuyana-Tapiri,Terra Indígena,7413.93,40,55,5.4,13.36,0.6
+Reserva Extrativista Igarapé Grande,UC Uso Sustentável,3619.46,16,51,4.42,15.41,0.71
+Parque Nacional Serra Azul,UC Proteção Integral,3442.02,15,14,4.36,4.6,0.05
+APA Lago Verde,UC Uso Sustentável,4095.87,14,15,3.42,4.27,0.2
+Terra Indígena Arapiuns,Terra Indígena,3067.08,7,12,2.28,4.23,0.46

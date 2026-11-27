@@ -1,0 +1,9 @@
+{
+"type": "FeatureCollection",
+"name": "rodovias",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"features": [
+{ "type": "Feature", "properties": { "nome": "BR-000 (fictícia)" }, "geometry": { "type": "LineString", "coordinates": [ [ -51.634729476960935, -7.689285339400746 ], [ -49.915079524297006, -6.331727674119956 ], [ -47.387663601723794, -6.04944022133061 ] ] } },
+{ "type": "Feature", "properties": { "nome": "PA-100 (fictícia)" }, "geometry": { "type": "LineString", "coordinates": [ [ -49.639088332604651, -7.958892010621308 ], [ -49.193510172546958, -5.87762543814129 ], [ -48.657424248970557, -4.338987653085799 ] ] } }
+]
+}
