@@ -10,6 +10,9 @@ import geopandas as gpd
 import matplotlib.pyplot as plt
 import pandas as pd
 
+import cartografia as carto
+import estilo
+
 BASE = Path(__file__).resolve().parents[1]
 OUT = BASE / "outputs"
 
@@ -47,7 +50,7 @@ def salvar_mapa(m: folium.Map, destino: Path) -> None:
     destino.write_text(aplicar_sri(m.get_root().render()), encoding="utf-8")
 CRS_METRICO = "EPSG:31982"  # SIRGAS 2000 / UTM 22S
 BUFFER_M = 10_000
-CORES = {"UC Proteção Integral": "#15803d", "UC Uso Sustentável": "#65a30d", "Terra Indígena": "#b45309"}
+CORES = {"UC Proteção Integral": "#2F6B45", "UC Uso Sustentável": "#8DB36B", "Terra Indígena": "#B0794A"}
 
 
 def carregar():
@@ -91,45 +94,97 @@ def resumo(ap, zona, focos) -> pd.DataFrame:
 
 
 def mapa_estatico(ap, zona, rod, focos) -> None:
-    fig, ax = plt.subplots(figsize=(11, 9))
-    zona.plot(ax=ax, color="#fde68a", alpha=0.5, edgecolor="#d97706", linewidth=0.5)
+    """Prancha A4 com grade UTM, escala, rosa dos ventos, localização e carimbo."""
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+
+    fig = plt.figure(figsize=carto.A4)
+    carto.moldura(fig)
+    ax = fig.add_axes([0.045, 0.075, 0.64, 0.85])
+    escala, xmin, ymin, xmax, ymax = carto.extensao_em_escala(ax, fig, focos.total_bounds, margem=0.02)
+    ax.set_facecolor("#FBFBF8")
+    zona.plot(ax=ax, color="#F6E7B0", edgecolor="#C9A227", linewidth=0.5, alpha=0.75, zorder=1)
     for cat, cor in CORES.items():
-        ap[ap.categoria == cat].plot(ax=ax, color=cor, alpha=0.55, edgecolor="black", linewidth=0.6)
-    rod.plot(ax=ax, color="#374151", linewidth=2.2, linestyle="--")
-    estilo = {"Fora": ("#9ca3af", 4), "Zona de amortecimento": ("#f97316", 7), "Dentro de área protegida": ("#dc2626", 10)}
-    for sit, (cor, tam) in estilo.items():
-        focos[focos.situacao == sit].plot(ax=ax, color=cor, markersize=tam, label=f"Focos – {sit.lower()}")
+        ap[ap.categoria == cat].plot(ax=ax, color=cor, alpha=0.7, edgecolor=carto.TINTA, linewidth=0.7, zorder=2)
+    rod.plot(ax=ax, color="#4A4A4A", linewidth=3, zorder=3)
+    rod.plot(ax=ax, color="#F0B44C", linewidth=1.6, zorder=3)
+    simb = {"Fora": ("#A3A39A", 3, 0), "Zona de amortecimento": ("#E07B22", 9, 0.3), "Dentro de área protegida": ("#B23A1E", 13, 0.4)}
+    for sit, (cor, tam, borda) in simb.items():
+        f = focos[focos.situacao == sit]
+        ax.scatter(f.geometry.x, f.geometry.y, s=tam, color=cor, edgecolor="white", linewidth=borda, zorder=4)
     for _, r in ap.iterrows():
         p = r.geometry.representative_point()
-        ax.annotate(r.nome.replace(" ", "\n", 1), (p.x, p.y), ha="center", fontsize=7.5, fontweight="bold")
-    handles, labels = ax.get_legend_handles_labels()
-    from matplotlib.patches import Patch
-    from matplotlib.lines import Line2D
-    handles += [Patch(color=c, alpha=0.55, label=k) for k, c in CORES.items()]
-    handles += [Patch(color="#fde68a", label="Zona de amortecimento 10 km"), Line2D([], [], color="#374151", ls="--", label="Rodovias")]
-    ax.legend(handles=handles, loc="lower left", fontsize=8, frameon=True)
-    ax.set_title("Focos de calor × áreas protegidas (jun–nov/2025)", loc="left", fontsize=14)
-    ax.set_axis_off()
-    fig.tight_layout()
-    fig.savefig(OUT / "mapa_focos_areas_protegidas.png", dpi=150)
+        ax.text(p.x, p.y, r.nome.replace(" ", "\n", 1), ha="center", va="center", fontsize=6.8, fontweight="bold",
+                color=carto.TINTA, path_effects=carto.HALO, zorder=6)
+    ax.set_xlim(xmin, xmax)
+    ax.set_ylim(ymin, ymax)
+    ax.set_aspect("equal")
+    carto.grade_utm(ax)
+    carto.escala_grafica(ax, escala)
+    pos = ax.get_position()
+    carto.rosa_dos_ventos(fig, ax, pos.x1 - 0.045, pos.y1 - 0.07)
+
+    x0, larg = 0.715, 0.27
+    fig.text(x0, 0.952, "ANÁLISE ESPACIAL · FOGO", fontsize=6.5, color=carto.VERDE, fontweight="bold", va="top")
+    fig.text(x0, 0.928, "Focos de calor ×\náreas protegidas", fontsize=13.5, color=carto.TINTA, fontweight="bold", va="top",
+             linespacing=1.15)
+    fig.text(x0, 0.862, "Junho a novembro de 2025 · estado do Pará", fontsize=8.5, color="#4B5A50", va="top")
+    fig.add_artist(Line2D([x0, x0 + larg], [0.838, 0.838], transform=fig.transFigure, color=carto.TINTA, linewidth=0.8))
+    n_tot = len(focos)
+    numeros = [(carto.numero(n_tot), "focos no período"),
+               (f"{100 * (focos.situacao != 'Fora').mean():.0f}%", "em área protegida\nou no entorno"),
+               (f"{100 * (focos.dist_rodovia_m <= 20_000).mean():.0f}%", "a até 20 km\nde rodovia")]
+    for i, (v, rot) in enumerate(numeros):
+        xi = x0 + i * larg / 3
+        fig.text(xi, 0.826, v, fontsize=15, fontweight="bold", va="top", color="#B23A1E" if i == 1 else carto.TINTA)
+        fig.text(xi, 0.79, rot, fontsize=6.6, color="#4B5A50", va="top", linespacing=1.3)
+    simbolos = [Line2D([], [], linestyle="none", marker="o", markersize=ms, markerfacecolor=cor, markeredgecolor="white",
+                       label={"Fora": "Foco fora das áreas", "Zona de amortecimento": "Foco na zona de amortecimento",
+                              "Dentro de área protegida": "Foco dentro de área protegida"}[sit])
+                for sit, (cor, _, _), ms in zip(simb, simb.values(), [3, 5, 6])]
+    simbolos += [Patch(facecolor=c, alpha=0.7, edgecolor=carto.TINTA, linewidth=0.5, label=k) for k, c in CORES.items()]
+    simbolos += [Patch(facecolor="#F6E7B0", edgecolor="#C9A227", linewidth=0.5, label=f"Zona de amortecimento ({BUFFER_M // 1000} km)"),
+                 Line2D([], [], color="#F0B44C", linewidth=2.2, label="Rodovia")]
+    leg = fig.add_axes([x0, 0.47, larg, 0.27])
+    leg.set_axis_off()
+    leg.legend(handles=simbolos, loc="upper left", frameon=False, fontsize=7, title="LEGENDA", alignment="left",
+               title_fontproperties={"weight": "bold", "size": 7.5}, borderaxespad=0, labelspacing=0.65)
+    ufs = gpd.read_file(BASE / "data" / "ufs_ibge.geojson")
+    carto.mapa_localizacao(fig, [x0, 0.225, 0.125, 0.205], ufs, "PA", ap.to_crs(ufs.crs).union_all().centroid)
+    fig.text(x0 + 0.14, 0.43, "\n".join(["Situação de cada foco:", "• dentro: no polígono da UC/TI",
+                                          f"• entorno: no anel de {BUFFER_M // 1000} km", "• distância à rodovia",
+                                          "  pela rodovia mais próxima"]),
+             fontsize=6, color="#4B5A50", va="top", linespacing=1.55)
+    carto.carimbo(fig, x0, 0.19, larg, [
+        ("Projeção", "SIRGAS 2000 / UTM zona 22S (EPSG:31982)"), ("Fontes", "Estilo BDQueimadas/INPE, CNUC, FUNAI, IBGE"),
+        ("Período", "01/06/2025 a 30/11/2025"), ("Elaboração", "Ailton Mereles De Castro Junior"),
+        ("Data", pd.Timestamp.today().strftime("%d/%m/%Y")), ("Observação", "Dados sintéticos para portfólio")])
+    fig.savefig(OUT / "mapa_focos_areas_protegidas.png", dpi=150, facecolor="white")
+    plt.close(fig)
 
 
 def graficos(tab, focos) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(13, 4.8))
+    estilo.aplicar()
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.8), gridspec_kw={"width_ratios": [1.5, 1]})
     t = tab.sort_values("densidade_dentro_por_1000km2")
     y = range(len(t))
-    axes[0].barh([i + 0.2 for i in y], t.densidade_zona_por_1000km2, height=0.4, color="#f97316", label="Zona 10 km")
-    axes[0].barh([i - 0.2 for i in y], t.densidade_dentro_por_1000km2, height=0.4, color="#15803d", label="Dentro")
-    axes[0].set_yticks(list(y), t.index, fontsize=8)
-    axes[0].set_title("Focos por 1.000 km²: dentro × entorno", loc="left")
-    axes[0].legend(frameon=False)
-    faixas = pd.cut(focos.dist_rodovia_m / 1000, [0, 5, 10, 20, 40, 1000], labels=["0–5", "5–10", "10–20", "20–40", ">40"])
-    faixas.value_counts().sort_index().plot.bar(ax=axes[1], color="#6b7280", rot=0)
-    axes[1].set_title("Focos por distância da rodovia (km)", loc="left")
-    for ax in axes:
-        ax.spines[["top", "right"]].set_visible(False)
+    axes[0].barh([i + 0.2 for i in y], t.densidade_zona_por_1000km2, height=0.4, color="#E07B22", label=f"Entorno ({BUFFER_M // 1000} km)")
+    axes[0].barh([i - 0.2 for i in y], t.densidade_dentro_por_1000km2, height=0.4, color=estilo.VERDE, label="Dentro da área")
+    axes[0].set_yticks(list(y), t.index, fontsize=8.5)
+    axes[0].set_title("Focos por 1.000 km²: dentro × entorno")
+    axes[0].legend(loc="lower right")
+    axes[0].grid(axis="x")
+    axes[0].grid(axis="y", visible=False)
+    faixas = pd.cut(focos.dist_rodovia_m / 1000, [0, 5, 10, 20, 40, 1000], labels=["0–5", "5–10", "10–20", "20–40", "> 40"])
+    cont = faixas.value_counts().sort_index()
+    axes[1].bar(cont.index.astype(str), cont.values, color=[estilo.AZUL] * 3 + ["#9FBFCB"] * 2, width=0.7)
+    for i, v in enumerate(cont.values):
+        axes[1].text(i, v, estilo.numero(v), ha="center", va="bottom", fontsize=9, color=estilo.TINTA)
+    axes[1].set(title="Focos por distância da rodovia", xlabel="Distância até a rodovia mais próxima (km)", ylabel="")
+    axes[1].yaxis.set_major_formatter(estilo.fmt_num())
     fig.tight_layout()
     fig.savefig(OUT / "graficos_densidade_rodovias.png", dpi=150)
+    plt.close(fig)
 
 
 def mapa_interativo(ap, zona, rod, focos) -> None:
