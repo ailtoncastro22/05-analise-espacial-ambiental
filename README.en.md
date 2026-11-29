@@ -6,7 +6,7 @@ Are protected areas really protecting? This project overlays **2,600 fire hotspo
 
 ![Map](outputs/mapa_focos_areas_protegidas.png)
 
-🗺️ **[Open the interactive map](https://ailtoncastro22.github.io/mapas/mapa_focos.html)** (toggle layers, tooltip on each hotspot)
+🗺️ **[Open the interactive map](https://ailtoncastro22.github.io/mapas/mapa_focos.html?lang=en)** (toggle layers, tooltip on each hotspot)
 
 ## ⚙️ Geoprocessing
 | Step | Operation | Tool |
@@ -52,4 +52,4 @@ The layers in `data/` (GeoJSON/CSV) also open directly in **QGIS**.
 ## 🛠️ Technologies
 Python · GeoPandas · Shapely · Folium · Matplotlib · SIRGAS 2000 / UTM
 
-> The maps, charts and code are in Portuguese, the language of the original audience; this page summarizes the project in English.
+> The code and the static charts and maps are in Portuguese, the language of the original audience; the interactive demo can be switched to English, and this page summarizes the project in English.
