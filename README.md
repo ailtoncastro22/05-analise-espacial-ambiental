@@ -1,5 +1,7 @@
 # 🔥 Focos de Calor × Áreas Protegidas — Análise Espacial
 
+🇧🇷 Português · [🇺🇸 English](README.en.md)
+
 As áreas protegidas estão realmente protegendo? Este projeto cruza **2.600 focos de calor** (jun–nov/2025) com **7 Unidades de Conservação e Terras Indígenas**, compara a densidade de fogo **dentro** de cada área com a sua **zona de amortecimento de 10 km** e mede a influência das **rodovias**.
 
 ![Mapa](outputs/mapa_focos_areas_protegidas.png)
